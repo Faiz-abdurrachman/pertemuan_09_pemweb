@@ -4,38 +4,40 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="data:,">
-    <title>{% block title %}Kantin Kampus SQLAlchemy DB{% endblock %} - Pemrograman Web</title>
+    <title>{% block title %}Kantin Kampus SQLite{% endblock %} - Pemrograman Web</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
 
-    <!-- NAVBAR KANTIN KAMPUS (KONSISTEN DENGAN P01 - P07) -->
     <nav class="navbar">
         <div class="nav-container">
-            <a href="/" class="brand-logo">
+            <a href="{{ url_for('index') }}" class="brand-logo">
                 <span class="brand-icon">&#9632;</span> Kantin Kampus
-                <span class="brand-badge">P-09: SQLAlchemy DB</span>
+                <span class="brand-badge">P-09: SQLite</span>
             </a>
             <ul class="nav-links">
-                <li><a href="/" class="active">Dashboard Database</a></li>
-                <li><a href="/api/menu" target="_blank" class="btn-api">Lihat Raw JSON &rarr;</a></li>
+                <li><a href="{{ url_for('index') }}" class="active">Daftar Menu</a></li>
             </ul>
         </div>
     </nav>
 
-    <!-- MAIN CONTENT INHERITANCE CONTAINER (JINJA2 BLOCK) -->
     <main class="main-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash-alert flash-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
         {% block content %}{% endblock %}
     </main>
 
-    <!-- FOOTER KANTIN KAMPUS -->
     <footer class="footer">
         <div class="footer-container">
-            <p>&copy; 2026 Kantin Kampus &bull; Modul Praktikum Pemrograman Web P09 (SQLite &amp; SQLAlchemy ORM)</p>
+            <p>&copy; 2026 Kantin Kampus &bull; Praktikum Pemrograman Web P09 (SQLite &amp; SQLAlchemy ORM)</p>
         </div>
     </footer>
 
-    {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -1,13 +1,12 @@
-# Starter Kit Praktikum 09: Database SQLite dengan Flask-SQLAlchemy ORM
+# Starter Kit Praktikum 09: SQLite Simpel dengan Flask-SQLAlchemy ORM
 
-Selamat datang di repositori **Starter Kit Praktikum 09 Pemrograman Web**!
-Repositori ini melanjutkan aplikasi **Kantin Kampus** dari Pertemuan 07 — menggantikan list data in-memory (`menu_kantin = [...]`) dengan **Database SQLite permanen menggunakan Flask-SQLAlchemy ORM**.
+Repositori **Starter Kit Praktikum 09 Pemrograman Web** berisi tampilan HTML & CSS Kantin Kampus (`base.html`, `index.html`, `edit.html`, `style.css`) yang sudah jadi sehingga kita bisa fokus penuh **mengetik manual SQLite ORM yang ringkas di `app.py` tanpa copy-paste**.
 
 ---
 
-## Panduan Cepat Memulai (Bisa Mandiri Tanpa Mentor)
+## Panduan Cepat Memulai (Langkah 00)
 
-### 1. Kloning Repositori & Masuk Folder
+### 1. Clone Repositori & Masuk Folder
 ```bash
 git clone https://github.com/Faiz-abdurrachman/pertemuan_09_pemweb.git praktikum-p09
 cd praktikum-p09
@@ -19,46 +18,31 @@ code .
 # Buat venv
 python -m venv .venv
 
-# Aktifkan di Windows (PowerShell / CMD)
-.venv\Scripts\activate
+# Windows (PowerShell)
+.venv\Scripts\Activate.ps1
 
-# Aktifkan di macOS / Linux
+# Windows (CMD)
+.venv\Scripts\activate.bat
+
+# macOS / Linux
 source .venv/bin/activate
 ```
 
-### 3. Install Dependensi
+### 3. Install Dependensi (Hanya 2 Paket!)
 ```bash
 pip install -r requirements.txt
 ```
-Dependensi utama meliputi `Flask`, `Flask-SQLAlchemy`, `requests`, dan `python-dotenv`.
+Paket yang terpasang hanyalah `Flask` dan `Flask-SQLAlchemy`.
 
-### 4. Lengkapi 5 Slot Live Coding di `app.py`
-Buka file `app.py` di VS Code dan lengkapi sesuai urutan modul P09:
-1. **Langkah 1 (Baris 21)**: Konfigurasi `SQLALCHEMY_DATABASE_URI` (`sqlite:///kantin.db`) & `db = SQLAlchemy(app)`.
-2. **Langkah 2 (Baris 29)**: Membuat Model `Kategori` & `Menu` beserta relasi 1-to-Many (`ForeignKey` & `relationship`).
-3. **Langkah 3 (Baris 37)**: Fungsi `seed_data_awal()` & `init_database()` (`db.create_all()`).
-4. **Langkah 4 (Baris 101)**: Endpoint CRUD ORM (`GET /api/kategori`, `POST`, `GET /api/menu/<id>`, `PUT`, `DELETE`).
-5. **Langkah 5 (Baris 109)**: Endpoint Query Lanjutan `GET /api/menu` (`search`, `kategori_id`, `sort`, `limit`, dan `.count()`).
+### 4. Lengkapi 7 Langkah Singkat di `app.py`
+Saat pertama kali dijalankan (`python app.py`), halaman utama sudah tampil rapi dengan tabel kosong (`Total: 0 Menu`). Lengkapi slot di `app.py` satu per satu secara manual:
+1. **Langkah 1**: Konfigurasi `SQLALCHEMY_DATABASE_URI = 'sqlite:///kantin.db'` dan `db = SQLAlchemy(app)`.
+2. **Langkah 2**: Buat class `Menu(db.Model)` (kolom `id`, `nama`, `harga`, `kategori`).
+3. **Langkah 3**: Tambahkan `with app.app_context(): db.create_all()` sebelum `app.run(...)` agar file `instance/kantin.db` otomatis terbuat.
+4. **Langkah 4**: Isi route `index()` dengan filter `.contains(cari)`, `.order_by(...)`, dan `Menu.query.count()`.
+5. **Langkah 5**: Buat route `POST /tambah` dengan `db.session.add(...)` + `db.session.commit()`.
+6. **Langkah 6**: Buat route `GET/POST /edit/<int:id>` dengan `db.get_or_404(Menu, id)` + `db.session.commit()`.
+7. **Langkah 7**: Buat route `POST /hapus/<int:id>` dengan `db.session.delete(...)` + `db.session.commit()`.
 
-### 5. Membuat Tabel Database Secara Manual (Python Shell)
-Kamu juga bisa menguji pembuatan tabel SQLite langsung dari terminal Python:
-```bash
-python -c "from app import app, db; app.app_context().push(); db.create_all(); print('Database created!')"
-```
-Setelah itu, pasang ekstensi **SQLite Viewer** di VS Code (opsional, 1-klik) lalu buka file `instance/kantin.db` untuk melihat tabel dan baris data secara visual!
-
-### 6. Jalankan Server Flask
-```bash
-python app.py
-```
-Buka **`http://127.0.0.1:5000/`** di peramban web. Coba tambah menu baru, matikan server (`Ctrl+C`), lalu nyalakan lagi (`python app.py`) — datamu sekarang tetap tersimpan permanen!
-
----
-
-## Wawasan Cloud: Pindah ke Supabase PostgreSQL (1 Baris Config)
-
-Jika proyek ini akan di-deploy ke **Vercel / Render / Railway** (di mana file SQLite lokal tidak permanen):
-1. Install driver PostgreSQL: `pip install psycopg2-binary`
-2. Salin `.env.example` menjadi `.env`.
-3. Ambil connection string **Session Pooler (IPv4)** dari dashboard Supabase kamu lalu isi `DATABASE_URL` di `.env`.
-4. Jalankan ulang `python app.py` — SQLAlchemy otomatis membuat tabel dan menyimpan data di cloud Supabase tanpa mengubah kode Model maupun CRUD!
+### 5. Lihat Database Secara Visual
+Pasang ekstensi **SQLite Viewer** (opsional) di VS Code, lalu klik file `instance/kantin.db` untuk melihat isi tabel `menu` secara langsung!
