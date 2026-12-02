@@ -9,6 +9,7 @@
 </head>
 <body>
 
+    <!-- NAVBAR UTAMA (Dipakai bersama oleh index.html dan edit.html) -->
     <nav class="navbar">
         <div class="nav-container">
             <a href="{{ url_for('index') }}" class="brand-logo">
@@ -22,6 +23,7 @@
     </nav>
 
     <main class="main-content">
+        <!-- PENANGKAP FLASH MESSAGE: otomatis muncul saat app.py memanggil flash('pesan', 'success') -->
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 {% for category, message in messages %}
@@ -30,6 +32,7 @@
             {% endif %}
         {% endwith %}
 
+        <!-- WADAH ISI HALAMAN: diisi oleh block content dari index.html / edit.html -->
         {% block content %}{% endblock %}
     </main>
 

@@ -5,14 +5,17 @@
 {% block content %}
 <div class="dashboard-grid">
 
-    <!-- SISI KIRI: FORM TAMBAH MENU -->
+    <!-- ===============================================================
+         KARTU KIRI: FORM TAMBAH MENU -> Terhubung ke LANGKAH 5 (/tambah)
+         =============================================================== -->
     <section class="card-panel">
         <div class="panel-header">
             <h2>Tambah Menu Baru</h2>
             <span class="badge-post">POST /tambah</span>
         </div>
-        <p class="panel-desc">Data langsung disimpan permanen ke file SQLite <code>kantin.db</code>.</p>
+        <p class="panel-desc">Input form di bawah dikirim ke fungsi <code>tambah()</code> lalu disimpan ke <code>instance/kantin.db</code>.</p>
 
+        <!-- Atribut name="..." harus cocok persis dengan request.form['...'] di app.py -->
         <form action="/tambah" method="POST" class="form-vertical">
             <div class="form-group">
                 <label for="nama">Nama Menu</label>
@@ -39,15 +42,18 @@
         </form>
     </section>
 
-    <!-- SISI KANAN: DAFTAR MENU, SEARCH, SORT & COUNT -->
+    <!-- ===============================================================
+         KARTU KANAN: TABEL MENU, SEARCH & URUT -> LANGKAH 4, 6, 7
+         =============================================================== -->
     <section class="card-panel">
         <div class="panel-header">
             <h2>Daftar Menu Kantin</h2>
+            <!-- {{ total }} berasal dari Menu.query.count() di Langkah 4 -->
             <span class="badge-count">Total: {{ total }} Menu</span>
         </div>
-        <p class="panel-desc">Data diambil menggunakan SQLAlchemy ORM dan bertahan meski server di-restart.</p>
+        <p class="panel-desc">Data diambil dari <code>kantin.db</code> lewat fungsi <code>index()</code> dan tetap aman meski server restart.</p>
 
-        <!-- FORM PENCARIAN & URUTKAN (GET /) -->
+        <!-- Form Pencarian & Pengurutan -> mengirim ?cari=...&urut=... ke fungsi index() -->
         <form action="/" method="GET" class="query-toolbar">
             <input type="text" name="cari" value="{{ cari or '' }}" placeholder="Cari nama menu...">
             <select name="urut" onchange="this.form.submit()">
@@ -72,6 +78,7 @@
                     </tr>
                 </thead>
                 <tbody>
+                    <!-- Looping semua objek Menu dari variabel menu_list di Langkah 4 -->
                     {% for m in menu_list %}
                     <tr>
                         <td class="font-mono font-bold">{{ m.id }}</td>
@@ -80,7 +87,9 @@
                         <td class="font-mono">Rp {{ "{:,}".format(m.harga).replace(",", ".") }}</td>
                         <td style="text-align:center">
                             <div class="action-btn-group">
+                                <!-- Tombol Edit mengarah ke Langkah 6: @app.route('/edit/<int:id>') -->
                                 <a href="/edit/{{ m.id }}" class="btn-sm btn-edit">Edit</a>
+                                <!-- Tombol Hapus mengirim POST ke Langkah 7: @app.route('/hapus/<int:id>') -->
                                 <form action="/hapus/{{ m.id }}" method="POST" style="display:inline" onsubmit="return confirm('Hapus menu {{ m.nama }}?')">
                                     <button type="submit" class="btn-sm btn-delete">Hapus</button>
                                 </form>
