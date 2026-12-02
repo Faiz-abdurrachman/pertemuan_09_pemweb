@@ -4,12 +4,13 @@
 
 {% block content %}
 <div class="edit-wrapper">
+    <!-- HALAMAN EDIT -> Terhubung ke LANGKAH 6 (@app.route('/edit/<int:id>')) -->
     <section class="card-panel">
         <div class="panel-header">
             <h2>Edit Menu #{{ menu.id }}</h2>
             <span class="badge-put">POST /edit/{{ menu.id }}</span>
         </div>
-        <p class="panel-desc">Ubah data menu lalu klik Simpan Perubahan.</p>
+        <p class="panel-desc">Form ini otomatis terisi data lama dari <code>db.get_or_404(Menu, id)</code>.</p>
 
         <form action="/edit/{{ menu.id }}" method="POST" class="form-vertical">
             <div class="form-group">
