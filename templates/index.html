@@ -1,460 +1,103 @@
 {% extends 'base.html' %}
 
-{% block title %}Dashboard Kantin Database (SQLite ORM){% endblock %}
+{% block title %}Daftar Menu Kantin{% endblock %}
 
 {% block content %}
-    <!-- 1. KARTU CUACA KAMPUS REAL-TIME (OPEN-METEO SATELIT) -->
-    <section class="weather-section" id="weather-card">
-        <div class="weather-inner" id="cuaca-container">
-            <div class="weather-loading">
-                <i data-lucide="loader" class="spin"></i> Menghubungkan ke satelit Open-Meteo...
-            </div>
+<div class="dashboard-grid">
+
+    <!-- SISI KIRI: FORM TAMBAH MENU -->
+    <section class="card-panel">
+        <div class="panel-header">
+            <h2>Tambah Menu Baru</h2>
+            <span class="badge-post">POST /tambah</span>
         </div>
+        <p class="panel-desc">Data langsung disimpan permanen ke file SQLite <code>kantin.db</code>.</p>
+
+        <form action="/tambah" method="POST" class="form-vertical">
+            <div class="form-group">
+                <label for="nama">Nama Menu</label>
+                <input type="text" id="nama" name="nama" placeholder="Contoh: Nasi Goreng Spesial" required>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="kategori">Kategori</label>
+                    <select id="kategori" name="kategori">
+                        <option value="Makanan">Makanan</option>
+                        <option value="Minuman">Minuman</option>
+                        <option value="Camilan">Camilan</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="harga">Harga (Rp)</label>
+                    <input type="number" id="harga" name="harga" placeholder="15000" min="500" required>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-primary">Simpan ke Database</button>
+        </form>
     </section>
 
-    <!-- 2. KPI STATISTIK DATABASE (HASIL QUERY COUNT ORM) -->
-    <section class="stats-grid" aria-label="Statistik Database">
-        <div class="stat-card">
-            <span class="stat-label">Total Menu (COUNT)</span>
-            <span class="stat-value" id="stat-total-menu">-</span>
-            <span class="stat-sub">Tersimpan permanen di DB</span>
+    <!-- SISI KANAN: DAFTAR MENU, SEARCH, SORT & COUNT -->
+    <section class="card-panel">
+        <div class="panel-header">
+            <h2>Daftar Menu Kantin</h2>
+            <span class="badge-count">Total: {{ total }} Menu</span>
         </div>
-        <div class="stat-card">
-            <span class="stat-label">Relasi Kategori</span>
-            <span class="stat-value" id="stat-total-kategori">-</span>
-            <span class="stat-sub">Tabel Kategori (1:N)</span>
-        </div>
-        <div class="stat-card stat-warn">
-            <span class="stat-label">Stok Menipis (&lt; 10)</span>
-            <span class="stat-value" id="stat-stok-menipis">-</span>
-            <span class="stat-sub">Query filter &lt; 10 porsi</span>
-        </div>
-        <div class="stat-card stat-db">
-            <span class="stat-label">Database Engine</span>
-            <span class="stat-value" id="stat-db-engine">SQLAlchemy ORM</span>
-            <span class="stat-sub">Tahan restart server</span>
-        </div>
-    </section>
+        <p class="panel-desc">Data diambil menggunakan SQLAlchemy ORM dan bertahan meski server di-restart.</p>
 
-    <!-- 3. GRID DUA SISI: FORM INPUT (KIRI) & TABEL QUERY REAL-TIME (KANAN) -->
-    <div class="dashboard-grid">
-        
-        <!-- SISI KIRI: FORMULIR TAMBAH MENU KE DATABASE (POST) -->
-        <section class="card-panel">
-            <div class="panel-header">
-                <h2>Tambah Menu Database</h2>
-                <span class="badge-post">POST /api/menu</span>
-            </div>
-            <p class="panel-desc">Simpan menu baru ke SQLite lewat relasi <code>kategori_id</code>.</p>
+        <!-- FORM PENCARIAN & URUTKAN (GET /) -->
+        <form action="/" method="GET" class="query-toolbar">
+            <input type="text" name="cari" value="{{ cari or '' }}" placeholder="Cari nama menu...">
+            <select name="urut" onchange="this.form.submit()">
+                <option value="baru" {% if urut != 'murah' %}selected{% endif %}>Urutkan: Terbaru</option>
+                <option value="murah" {% if urut == 'murah' %}selected{% endif %}>Harga Termurah</option>
+            </select>
+            <button type="submit" class="btn-refresh">Cari</button>
+            {% if cari or urut == 'murah' %}
+                <a href="/" class="btn-reset">Reset</a>
+            {% endif %}
+        </form>
 
-            <form id="form-tambah-menu" onsubmit="handleTambahMenu(event)" class="form-vertical">
-                <div class="form-group">
-                    <label for="input-nama">Nama Menu</label>
-                    <input type="text" id="input-nama" placeholder="Contoh: Soto Ayam Lamongan" required>
-                </div>
-
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="input-kategori-id">Kategori (FK)</label>
-                        <select id="input-kategori-id" required>
-                            <option value="">Memuat kategori...</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="input-harga">Harga (Rp)</label>
-                        <input type="number" id="input-harga" placeholder="15000" min="500" required>
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label for="input-stok">Jumlah Stok Porsi</label>
-                    <input type="number" id="input-stok" placeholder="20" min="0" value="20" required>
-                </div>
-
-                <button type="submit" id="btn-submit" class="btn-primary">
-                    <i data-lucide="database"></i> Simpan ke Database
-                </button>
-            </form>
-
-            <div id="status-box" class="status-alert hidden"></div>
-        </section>
-
-        <!-- SISI KANAN: TABEL DAFTAR MENU + TOOLBAR FILTER & QUERY -->
-        <section class="card-panel">
-            <div class="panel-header">
-                <h2>Daftar Menu Database</h2>
-                <div class="panel-actions">
-                    <span class="badge-get">GET</span>
-                    <span class="badge-put">PUT</span>
-                    <span class="badge-delete">DELETE</span>
-                    <button type="button" onclick="muatMenu()" class="btn-refresh" title="Muat Ulang Data">
-                        <i data-lucide="refresh-cw"></i> Refresh
-                    </button>
-                </div>
-            </div>
-            <p class="panel-desc">Uji query ORM <code>filter</code>, <code>order_by</code>, <code>limit</code>, dan <code>count</code> langsung di sini.</p>
-
-            <!-- TOOLBAR SEARCH, FILTER, SORT & LIMIT -->
-            <div class="query-toolbar">
-                <input type="text" id="filter-search" placeholder="Cari menu (ilike)..." oninput="debouncedMuatMenu()">
-                <select id="filter-kategori" onchange="muatMenu()">
-                    <option value="">Semua Kategori</option>
-                </select>
-                <select id="filter-sort" onchange="muatMenu()">
-                    <option value="terbaru">Urutkan: Terbaru</option>
-                    <option value="termurah">Harga Termurah</option>
-                    <option value="termahal">Harga Termahal</option>
-                    <option value="nama">Nama (A - Z)</option>
-                    <option value="stok_sedikit">Stok Paling Sedikit</option>
-                </select>
-                <select id="filter-limit" onchange="muatMenu()">
-                    <option value="">Semua Baris</option>
-                    <option value="3">Limit 3</option>
-                    <option value="5">Limit 5</option>
-                </select>
-            </div>
-
-            <div class="table-container">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Nama Menu</th>
-                            <th>Kategori</th>
-                            <th>Harga</th>
-                            <th>Stok</th>
-                            <th style="text-align:center">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tabel-menu-body">
-                        <!-- Baris tabel di-generate via JavaScript fetch() -->
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- RAW JSON VIEWER (DROPDOWN INSPECTOR) -->
-            <details class="json-inspector">
-                <summary>
-                    <span><i data-lucide="code"></i> Lihat Raw JSON &amp; Statistik Query Server</span>
-                    <span class="arrow">&#9660;</span>
-                </summary>
-                <pre id="raw-json-output">// JSON respon server akan muncul di sini setelah fetch...</pre>
-            </details>
-        </section>
-
-    </div>
-
-    <!-- 4. MODAL DIALOG EDIT MENU (PUT /api/menu/<id>) -->
-    <div id="modal-edit" class="modal-backdrop hidden" onclick="if(event.target === this) tutupModalEdit()">
-        <div class="modal-card">
-            <div class="modal-header">
-                <div>
-                    <h3 id="modal-edit-title">Edit Menu</h3>
-                    <span class="badge-put">PUT /api/menu/&lt;id&gt;</span>
-                </div>
-                <button type="button" class="btn-close" onclick="tutupModalEdit()" title="Tutup">&times;</button>
-            </div>
-            <form id="form-edit-menu" onsubmit="handleEditMenu(event)" class="form-vertical">
-                <input type="hidden" id="edit-id">
-                <div class="form-group">
-                    <label for="edit-nama">Nama Menu</label>
-                    <input type="text" id="edit-nama" required>
-                </div>
-                <div class="form-group">
-                    <label for="edit-kategori-id">Kategori (Relasi FK)</label>
-                    <select id="edit-kategori-id" required></select>
-                </div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="edit-harga">Harga (Rp)</label>
-                        <input type="number" id="edit-harga" min="500" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="edit-stok">Stok Porsi</label>
-                        <input type="number" id="edit-stok" min="0" required>
-                    </div>
-                </div>
-                <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:0.75rem">
-                    <button type="button" class="btn-secondary" onclick="tutupModalEdit()">Batal</button>
-                    <button type="submit" id="btn-submit-edit" class="btn-primary">
-                        <i data-lucide="save"></i> Simpan ke DB (PUT)
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-{% endblock %}
-
-{% block scripts %}
-<script>
-    lucide.createIcons();
-
-    let daftarKategori = [];
-    let searchTimeout = null;
-
-    function debouncedMuatMenu() {
-        clearTimeout(searchTimeout);
-        searchTimeout = setTimeout(muatMenu, 220);
-    }
-
-    // 1. MUAT KATEGORI DARI TABEL KATEGORI (RELASI FOREIGN KEY)
-    async function muatKategori() {
-        const inputSelect = document.getElementById('input-kategori-id');
-        const filterSelect = document.getElementById('filter-kategori');
-        const editSelect = document.getElementById('edit-kategori-id');
-
-        try {
-            const res = await fetch('/api/kategori');
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            const json = await res.json();
-            daftarKategori = json.data || [];
-
-            const optionsHtml = daftarKategori.map(k =>
-                `<option value="${k.id}">${escapeHtml(k.nama)} (${k.jumlah_menu} menu)</option>`
-            ).join('');
-
-            inputSelect.innerHTML = daftarKategori.map(k =>
-                `<option value="${k.id}">${escapeHtml(k.nama)}</option>`
-            ).join('');
-
-            editSelect.innerHTML = inputSelect.innerHTML;
-
-            const currentFilter = filterSelect.value;
-            filterSelect.innerHTML = `<option value="">Semua Kategori</option>` + optionsHtml;
-            if (currentFilter) filterSelect.value = currentFilter;
-        } catch (err) {
-            console.warn('Endpoint /api/kategori belum aktif:', err);
-            inputSelect.innerHTML = '<option value="1">Makanan (Default)</option>';
-        }
-    }
-
-    // 2. FUNGSI MUAT MENU + QUERY FILTER, SEARCH, ORDER, LIMIT, COUNT
-    async function muatMenu() {
-        const tbody = document.getElementById('tabel-menu-body');
-        const jsonViewer = document.getElementById('raw-json-output');
-
-        const params = new URLSearchParams();
-        const search = document.getElementById('filter-search').value.trim();
-        const kategoriId = document.getElementById('filter-kategori').value;
-        const sort = document.getElementById('filter-sort').value;
-        const limit = document.getElementById('filter-limit').value;
-
-        if (search) params.set('search', search);
-        if (kategoriId) params.set('kategori_id', kategoriId);
-        if (sort) params.set('sort', sort);
-        if (limit) params.set('limit', limit);
-
-        const url = '/api/menu' + (params.toString() ? `?${params.toString()}` : '');
-
-        try {
-            const res = await fetch(url);
-            if (res.status === 404) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748b;padding:2rem;">Endpoint <code>GET /api/menu</code> belum ditulis (lengkapi Langkah 5 di <code>app.py</code>).</td></tr>';
-                return;
-            }
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            const data = await res.json();
-
-            jsonViewer.textContent = JSON.stringify(data, null, 2);
-
-            if (data.statistik) {
-                document.getElementById('stat-total-menu').textContent = data.statistik.total_semua_menu;
-                document.getElementById('stat-total-kategori').textContent = data.statistik.total_kategori;
-                document.getElementById('stat-stok-menipis').textContent = data.statistik.stok_menipis;
-                if (data.statistik.database_engine) {
-                    document.getElementById('stat-db-engine').textContent = data.statistik.database_engine;
-                }
-            }
-
-            if (!data.data || data.data.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:2rem;">Tidak ada menu yang cocok dengan query pencarian/filter.</td></tr>';
-                return;
-            }
-
-            tbody.innerHTML = data.data.map(item => {
-                const katLower = (item.kategori || 'makanan').toLowerCase();
-                const stokLowClass = item.stok < 10 ? 'stok-rendah' : '';
-                return `
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
                     <tr>
-                        <td class="font-mono font-bold">${item.id}</td>
-                        <td class="font-bold">${escapeHtml(item.nama)}</td>
-                        <td><span class="badge-tag tag-${katLower}">${escapeHtml(item.kategori)}</span></td>
-                        <td class="font-mono">Rp ${Number(item.harga).toLocaleString('id-ID')}</td>
-                        <td><span class="badge-stok ${stokLowClass}">${item.stok} porsi</span></td>
+                        <th>ID</th>
+                        <th>Nama Menu</th>
+                        <th>Kategori</th>
+                        <th>Harga</th>
+                        <th style="text-align:center">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in menu_list %}
+                    <tr>
+                        <td class="font-mono font-bold">{{ m.id }}</td>
+                        <td class="font-bold">{{ m.nama }}</td>
+                        <td><span class="badge-tag tag-{{ m.kategori|lower }}">{{ m.kategori }}</span></td>
+                        <td class="font-mono">Rp {{ "{:,}".format(m.harga).replace(",", ".") }}</td>
                         <td style="text-align:center">
                             <div class="action-btn-group">
-                                <button onclick="bukaModalEdit(${item.id}, '${escapeHtmlAttr(item.nama)}', ${item.kategori_id}, ${item.harga}, ${item.stok})" class="btn-edit" title="Edit Menu (PUT)">
-                                    <i data-lucide="edit-3"></i>
-                                </button>
-                                <button onclick="hapusMenu(${item.id}, '${escapeHtmlAttr(item.nama)}')" class="btn-delete" title="Hapus Menu (DELETE)">
-                                    <i data-lucide="trash-2"></i>
-                                </button>
+                                <a href="/edit/{{ m.id }}" class="btn-sm btn-edit">Edit</a>
+                                <form action="/hapus/{{ m.id }}" method="POST" style="display:inline" onsubmit="return confirm('Hapus menu {{ m.nama }}?')">
+                                    <button type="submit" class="btn-sm btn-delete">Hapus</button>
+                                </form>
                             </div>
                         </td>
                     </tr>
-                `;
-            }).join('');
+                    {% else %}
+                    <tr>
+                        <td colspan="5" style="text-align:center;color:#64748b;padding:2rem">
+                            Belum ada menu tersimpan. Tambahkan menu lewat form di sebelah kiri!
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
 
-            lucide.createIcons();
-        } catch (err) {
-            console.error('Fetch GET gagal:', err);
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#ef4444;padding:1.5rem;">Gagal mengambil data dari Flask! Pastikan server <code>python app.py</code> menyala.</td></tr>';
-        }
-    }
-
-    // 3. FUNGSI TAMBAH MENU KE DATABASE (POST /api/menu)
-    async function handleTambahMenu(event) {
-        event.preventDefault();
-        const btn = document.getElementById('btn-submit');
-        const statusBox = document.getElementById('status-box');
-
-        const payload = {
-            nama: document.getElementById('input-nama').value.trim(),
-            kategori_id: Number(document.getElementById('input-kategori-id').value),
-            harga: Number(document.getElementById('input-harga').value),
-            stok: Number(document.getElementById('input-stok').value)
-        };
-
-        btn.disabled = true;
-        btn.textContent = 'Menyimpan ke DB...';
-
-        try {
-            const res = await fetch('/api/menu', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-
-            const result = await res.json();
-            statusBox.classList.remove('hidden', 'alert-success', 'alert-error');
-
-            if (res.status === 201) {
-                statusBox.classList.add('alert-success');
-                statusBox.innerHTML = `<strong>201 Created:</strong> ${escapeHtml(result.pesan)}`;
-                document.getElementById('form-tambah-menu').reset();
-                await Promise.all([muatKategori(), muatMenu()]);
-            } else {
-                statusBox.classList.add('alert-error');
-                statusBox.innerHTML = `<strong>Status ${res.status} Error:</strong> ${escapeHtml(result.pesan || 'Gagal menyimpan')}`;
-            }
-        } catch (err) {
-            console.error('Fetch POST gagal:', err);
-            statusBox.classList.remove('hidden');
-            statusBox.classList.add('alert-error');
-            statusBox.textContent = 'Gagal menghubungi server Flask!';
-        } finally {
-            btn.disabled = false;
-            btn.innerHTML = '<i data-lucide="database"></i> Simpan ke Database';
-            lucide.createIcons();
-        }
-    }
-
-    // 4. FUNGSI EDIT MENU DI DATABASE (PUT /api/menu/<id>)
-    function bukaModalEdit(id, nama, kategoriId, harga, stok) {
-        document.getElementById('edit-id').value = id;
-        document.getElementById('edit-nama').value = nama;
-        document.getElementById('edit-kategori-id').value = kategoriId;
-        document.getElementById('edit-harga').value = harga;
-        document.getElementById('edit-stok').value = stok;
-        document.getElementById('modal-edit-title').textContent = `Edit Menu #${id}`;
-        document.getElementById('modal-edit').classList.remove('hidden');
-        lucide.createIcons();
-    }
-
-    function tutupModalEdit() {
-        document.getElementById('modal-edit').classList.add('hidden');
-    }
-
-    async function handleEditMenu(event) {
-        event.preventDefault();
-        const id = document.getElementById('edit-id').value;
-        const btn = document.getElementById('btn-submit-edit');
-        const payload = {
-            nama: document.getElementById('edit-nama').value.trim(),
-            kategori_id: Number(document.getElementById('edit-kategori-id').value),
-            harga: Number(document.getElementById('edit-harga').value),
-            stok: Number(document.getElementById('edit-stok').value)
-        };
-
-        btn.disabled = true;
-        btn.textContent = 'Menyimpan...';
-
-        try {
-            const res = await fetch(`/api/menu/${id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-            const result = await res.json();
-            if (res.ok) {
-                tutupModalEdit();
-                await Promise.all([muatKategori(), muatMenu()]);
-            } else {
-                alert('Gagal update: ' + (result.pesan || 'Error'));
-            }
-        } catch (err) {
-            alert('Gagal menghubungi server!');
-        } finally {
-            btn.disabled = false;
-            btn.innerHTML = '<i data-lucide="save"></i> Simpan ke DB (PUT)';
-            lucide.createIcons();
-        }
-    }
-
-    // 5. FUNGSI HAPUS MENU DARI DATABASE (DELETE /api/menu/<id>)
-    async function hapusMenu(id, nama) {
-        if (!confirm(`Hapus "${nama}" (ID: ${id}) secara permanen dari database?`)) return;
-
-        try {
-            const res = await fetch(`/api/menu/${id}`, { method: 'DELETE' });
-            const result = await res.json();
-            if (res.ok) {
-                await Promise.all([muatKategori(), muatMenu()]);
-            } else {
-                alert('Gagal: ' + result.pesan);
-            }
-        } catch (err) {
-            alert('Gagal menghubungi server!');
-        }
-    }
-
-    // 6. FUNGSI MUAT CUACA KAMPUS (GET /api/cuaca-kampus)
-    async function muatCuaca() {
-        const container = document.getElementById('cuaca-container');
-        try {
-            const res = await fetch('/api/cuaca-kampus');
-            const data = await res.json();
-
-            container.innerHTML = `
-                <div class="weather-temp-box">
-                    <span class="weather-deg">${data.suhu_celcius}°C</span>
-                    <span class="weather-label">Kampus Real-Time</span>
-                </div>
-                <div class="weather-info-box">
-                    <div class="weather-title">Rekomendasi Menu Kantin Hari Ini</div>
-                    <div class="weather-desc">"${escapeHtml(data.rekomendasi_menu)}"</div>
-                </div>
-            `;
-        } catch (err) {
-            container.innerHTML = '<div style="color:#d1fae5;font-size:0.875rem;">Info cuaca satelit kampus sementara offline.</div>';
-        }
-    }
-
-    function escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text == null ? '' : String(text);
-        return div.innerHTML;
-    }
-
-    function escapeHtmlAttr(text) {
-        return escapeHtml(text).replace(/'/g, '&#39;').replace(/"/g, '&quot;');
-    }
-
-    document.addEventListener('DOMContentLoaded', async () => {
-        await muatKategori();
-        await muatMenu();
-        muatCuaca();
-    });
-</script>
+</div>
 {% endblock %}
